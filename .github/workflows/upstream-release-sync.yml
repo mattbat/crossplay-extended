@@ -6,8 +6,9 @@ name: Nightly Upstream Release Sync
 #   `custom` branch changes into `sync/upstream-<tag>`, builds firmware-sticky.bin
 #   and runs tests, uploads the preview firmware artifact, and opens a PR against
 #   `custom` so you can test before merging.
-# - If the merge has conflicts, opens an Issue listing the conflicting files and
-#   the exact local sync command.
+# - If the merge has conflicts, writes the conflicting files to the job summary
+#   and opens an Issue when Issues are enabled on the repository (or fails the
+#   job with an explicit summary when Issues are disabled).
 
 on:
   schedule:
@@ -154,7 +155,6 @@ jobs:
             echo "merged=false" >> "$GITHUB_OUTPUT"
 
             ISSUE_TITLE="Upstream CrossPlay ${TAG} needs manual merge"
-            EXISTING_ISSUE="$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open --search "\"${ISSUE_TITLE}\" in:title" --json number --jq '.[0].number // empty')"
             BODY=$(cat <<EOF
           A new upstream CrossPlay release is available: **[${TAG}](${RELEASE_URL})**, but merging it into \`custom\` automatically hit merge conflicts.
 
@@ -166,20 +166,36 @@ jobs:
           ### How to resolve locally
           \`\`\`powershell
           cd C:\Users\matth\repos\crossplay
-          .\scripts_custom\sync-crossplay.ps1
+          .\scripts_custom\sync-crossplay.ps1 -Apply
           \`\`\`
           Resolve the conflicts, commit, push, and let **Custom CI** verify the Sticky build.
           EOF
             )
-            if [[ -n "${EXISTING_ISSUE}" ]]; then
-              gh issue comment "${EXISTING_ISSUE}" --repo "${GITHUB_REPOSITORY}" --body "${BODY}"
-            else
-              gh issue create --repo "${GITHUB_REPOSITORY}" --title "${ISSUE_TITLE}" --body "${BODY}"
+
+            {
+              echo "## ${ISSUE_TITLE}"
+              echo ""
+              printf '%s\n' "${BODY}"
+            } >> "$GITHUB_STEP_SUMMARY"
+
+            HAS_ISSUES="$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.has_issues' 2>/dev/null || echo false)"
+            if [[ "${HAS_ISSUES}" == "true" ]]; then
+              EXISTING_ISSUE="$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open --search "\"${ISSUE_TITLE}\" in:title" --json number --jq '.[0].number // empty')"
+              if [[ -n "${EXISTING_ISSUE}" ]]; then
+                gh issue comment "${EXISTING_ISSUE}" --repo "${GITHUB_REPOSITORY}" --body "${BODY}"
+              else
+                gh issue create --repo "${GITHUB_REPOSITORY}" --title "${ISSUE_TITLE}" --body "${BODY}"
+              fi
+              exit 0
             fi
-            exit 0
+
+            CONFLICT_LIST="$(printf '%s' "${CONFLICTS}" | tr '\n' ' ' | sed 's/ $//')"
+            echo "::error title=${ISSUE_TITLE}::Merge conflicts in: ${CONFLICT_LIST}. GitHub Issues are disabled on ${GITHUB_REPOSITORY}; see Job Summary for resolution steps."
+            exit 1
           fi
 
           git submodule update --init --recursive
+          git fetch origin "${BRANCH}" 2>/dev/null || true
           git push --force-with-lease origin "HEAD:refs/heads/${BRANCH}"
           echo "merged=true" >> "$GITHUB_OUTPUT"
 
@@ -249,6 +265,10 @@ jobs:
           git fetch --no-tags --shallow-since='6 months ago' \
             https://github.com/crosspoint-reader/crosspoint-reader.git \
             develop:refs/remotes/crosspoint/develop
+          # Drop fork CalVer release tags (v20XX.*) from this ephemeral checkout
+          # so upstream's host-tests/release/run.sh compares docs/release-body.md
+          # against the previous upstream v1.x.y tag rather than a fork OTA tag.
+          git tag -l 'v20[0-9][0-9].*' | xargs -r git tag -d
           for suite in host-tests/*/run.sh; do
             case "$suite" in */relwatch/*) continue;; esac
             echo "=== Running $suite ==="
