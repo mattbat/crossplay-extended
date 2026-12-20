@@ -397,7 +397,9 @@ fi
 # --notes-file docs/release-body.md then publishes the PREVIOUS release's
 # text under this tag.
 checks=$((checks + 1))
-if printf '%s' "$RAWCODE" | grep -q 'grep -q "### What is new in \$NEXT" docs/release-body\.md'; then
+# Avoid `printf | grep -q` under `set -o pipefail`: grep -q exits early on match
+# and triggers SIGPIPE on the 44KB $RAWCODE buffer.
+if grep -q 'grep -q "### What is new in \$NEXT" docs/release-body\.md' <<< "$RAWCODE"; then
   ok
 else
   failed=$((failed + 1))
