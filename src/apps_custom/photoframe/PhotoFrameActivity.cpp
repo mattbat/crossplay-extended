@@ -276,8 +276,8 @@ void PhotoFrameActivity::stepPhoto(const int delta) {
   if (photos_.empty()) return;
   int nextIdx = viewerIndex_;
   if (delta > 0) {
-    nextIdx = photoframe::pickNextIndex(static_cast<int>(photos_.size()), viewerIndex_, config_.order,
-                                        config_.shuffleSeed);
+    nextIdx =
+        photoframe::pickNextIndex(static_cast<int>(photos_.size()), viewerIndex_, config_.order, config_.shuffleSeed);
   } else {
     nextIdx = photoframe::pickPrevIndex(static_cast<int>(photos_.size()), viewerIndex_);
   }
@@ -371,16 +371,15 @@ void PhotoFrameActivity::openUpload() {
   }
   waitingWifi_ = true;
   WiFi.mode(WIFI_STA);
-  startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput),
-                         [this](const ActivityResult& res) {
-                           waitingWifi_ = false;
-                           if (res.isCancelled || WiFi.status() != WL_CONNECTED) {
-                             showNotice("NO WI-FI", "Connect to your home Wi-Fi to upload photos from your phone.",
-                                        View::Gallery);
-                             return;
-                           }
-                           startUploadServer();
-                         });
+  startActivityForResult(
+      std::make_unique<WifiSelectionActivity>(renderer, mappedInput), [this](const ActivityResult& res) {
+        waitingWifi_ = false;
+        if (res.isCancelled || WiFi.status() != WL_CONNECTED) {
+          showNotice("NO WI-FI", "Connect to your home Wi-Fi to upload photos from your phone.", View::Gallery);
+          return;
+        }
+        startUploadServer();
+      });
 #endif
 }
 
@@ -928,8 +927,8 @@ void PhotoFrameActivity::handleButtonAction(const BtnId id) {
     }
     case BtnId::SchedOrder: {
       RenderLock lock;
-      config_.order = (config_.order == photoframe::Order::Sequential) ? photoframe::Order::Shuffle
-                                                                       : photoframe::Order::Sequential;
+      config_.order =
+          (config_.order == photoframe::Order::Sequential) ? photoframe::Order::Shuffle : photoframe::Order::Sequential;
       photoframe::engine::saveConfig(config_);
       requestUpdate();
       return;
@@ -1435,10 +1434,9 @@ void PhotoFrameActivity::drawViewerOverlay() {
 
   // Top photo info pill
   char topBuf[64];
-  const std::string label =
-      (viewerIndex_ >= 0 && viewerIndex_ < static_cast<int>(photos_.size()))
-          ? photoframe::displayName(photos_[static_cast<size_t>(viewerIndex_)])
-          : std::string();
+  const std::string label = (viewerIndex_ >= 0 && viewerIndex_ < static_cast<int>(photos_.size()))
+                                ? photoframe::displayName(photos_[static_cast<size_t>(viewerIndex_)])
+                                : std::string();
   std::snprintf(topBuf, sizeof(topBuf), "%d / %u   %s", viewerIndex_ + 1, static_cast<unsigned>(photos_.size()),
                 label.c_str());
   renderer.fillRect(0, 0, sw, 48, true);
@@ -1462,9 +1460,8 @@ bool PhotoFrameActivity::renderViewerBmp(const std::string& fullPath) {
   HalFile file;
   if (!Storage.openFileForRead("PFRAME", fullPath, file)) return false;
 
-  const bool useOrigThresholds =
-      renderer.grayscaleCapabilities(activeGrayscaleMode(renderer)).supported() &&
-      display.getController() == HalDisplay::Controller::SSD1677;
+  const bool useOrigThresholds = renderer.grayscaleCapabilities(activeGrayscaleMode(renderer)).supported() &&
+                                 display.getController() == HalDisplay::Controller::SSD1677;
   Bitmap bitmap(file, /*dithering=*/true, useOrigThresholds);
   if (bitmap.parseHeaders() != BmpReaderError::Ok) return false;
 
@@ -1621,8 +1618,8 @@ void PhotoFrameActivity::renderViewer() {
     ok = renderViewerBmp(fullPath);
   } else {
     const bool isJpg = name.size() >= 4 && (name.back() == 'g' || name.back() == 'G') &&
-                       (name[name.size() - 2] == 'p' || name[name.size() - 2] == 'P' ||
-                        name[name.size() - 2] == 'e' || name[name.size() - 2] == 'E');
+                       (name[name.size() - 2] == 'p' || name[name.size() - 2] == 'P' || name[name.size() - 2] == 'e' ||
+                        name[name.size() - 2] == 'E');
     ok = renderViewerJpgPng(fullPath, isJpg);
   }
 
@@ -1753,8 +1750,8 @@ void PhotoFrameActivity::renderUpload() {
   const int infoY = urlY + 96;
   if (server_.uploadedCount() > 0) {
     char statBuf[48];
-    std::snprintf(statBuf, sizeof(statBuf), "%lu photo%s received",
-                  static_cast<unsigned long>(server_.uploadedCount()), server_.uploadedCount() == 1 ? "" : "s");
+    std::snprintf(statBuf, sizeof(statBuf), "%lu photo%s received", static_cast<unsigned long>(server_.uploadedCount()),
+                  server_.uploadedCount() == 1 ? "" : "s");
     drawCenteredLabelInRect(renderer, toybox::kReadingBoldSmallFontId, kMargin, infoY, sw - kMargin * 2, 36, statBuf,
                             true);
   } else {
@@ -1773,10 +1770,9 @@ void PhotoFrameActivity::renderConfirmDelete() {
   renderer.clearScreen();
   drawHeader("DELETE PHOTO", "");
 
-  const std::string name =
-      (deletePhotoIndex_ >= 0 && deletePhotoIndex_ < static_cast<int>(photos_.size()))
-          ? photoframe::displayName(photos_[static_cast<size_t>(deletePhotoIndex_)])
-          : std::string("this photo");
+  const std::string name = (deletePhotoIndex_ >= 0 && deletePhotoIndex_ < static_cast<int>(photos_.size()))
+                               ? photoframe::displayName(photos_[static_cast<size_t>(deletePhotoIndex_)])
+                               : std::string("this photo");
   const std::string headline = "Delete " + name + "?";
   const int headFont = pickBestFont(renderer, headline.c_str(), sw - kMargin * 2, toybox::kDisplayFontId,
                                     toybox::kUiFontId, toybox::kReadingBoldSmallFontId);
