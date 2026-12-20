@@ -48,6 +48,7 @@
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
+#include "apps_custom/photoframe/PhotoFrameEngine.h"
 #include "apps_local/Shelf.h"
 #include "apps_local/live/LiveEngine.h"
 #include "apps_local/powerprobe/PowerProbe.h"
@@ -483,7 +484,9 @@ static void startDeepSleepArmed(bool) = delete;
 // same choice enterDeepSleep makes.
 [[maybe_unused]] static uint64_t resleepTimerMicros() {
   const uint32_t liveSeconds = live::engine::resleepSeconds();
-  return liveSeconds > 0 ? static_cast<uint64_t>(liveSeconds) * 1000000ULL : kTimerWakeMicros;
+  const uint32_t pfSeconds = photoframe::engine::resleepSeconds();
+  const uint32_t wakeSeconds = photoframe::combineWakeSeconds(liveSeconds, pfSeconds);
+  return wakeSeconds > 0 ? static_cast<uint64_t>(wakeSeconds) * 1000000ULL : kTimerWakeMicros;
 }
 
 // Plugin-event delivery on the way into deep sleep. sleep.enter is delivered
@@ -647,8 +650,10 @@ void enterDeepSleep(bool fromTimeout = false, bool unattended = false) {
   // kitchen.
   bool liveRepaintNeeded = false;
   const uint32_t liveTimerSeconds = live::engine::onSleep(liveRepaintNeeded);
-  if (liveRepaintNeeded) {
-    LOG_INF("MAIN", "Live brought a new message; repainting the sleep screen");
+  bool pfRepaintNeeded = false;
+  const uint32_t pfTimerSeconds = photoframe::engine::onSleep(pfRepaintNeeded, unattended);
+  if (liveRepaintNeeded || pfRepaintNeeded) {
+    LOG_INF("MAIN", "Sleep image updated; repainting the sleep screen");
     activityManager.goToSleep(fromTimeout);
   }
 
@@ -687,8 +692,9 @@ void enterDeepSleep(bool fromTimeout = false, bool unattended = false) {
   // build-time constant stays as the power probe's own wake: it exists so a
   // sleeping board can be measured at all, and a device with Live off is still
   // the device that measurement describes.
+  const uint32_t scheduledWakeSeconds = photoframe::combineWakeSeconds(liveTimerSeconds, pfTimerSeconds);
   const uint64_t timerMicros =
-      liveTimerSeconds > 0 ? static_cast<uint64_t>(liveTimerSeconds) * 1000000ULL : kTimerWakeMicros;
+      scheduledWakeSeconds > 0 ? static_cast<uint64_t>(scheduledWakeSeconds) * 1000000ULL : kTimerWakeMicros;
   startDeepSleepArmed(timerMicros, wakeOnHeldButton);
 }
 
@@ -1017,16 +1023,19 @@ void setup() {
       // refuses, or a panic in the Live check below, still reboots knowing
       // nobody is in the room. Cleared at the top of the next setup().
       unattendedWakeMagic = UNATTENDED_WAKE_MAGIC;
-      LOG_DBG("MAIN", "Timer wake: checking Live");
+      LOG_DBG("MAIN", "Timer wake: checking Live and Photo Frame");
       bool timerBroughtSomething = false;
-      const uint32_t nextWake = live::engine::onSleep(timerBroughtSomething, /*timerFired=*/true);
-      if (timerBroughtSomething) {
-        // A new message arrived, and drawing it needs the display and the fonts
+      const uint32_t liveNextWake = live::engine::onSleep(timerBroughtSomething, /*timerFired=*/true);
+      uint32_t pfNextWake = 0;
+      const bool pfRotated = photoframe::engine::onTimerWake(pfNextWake);
+      const uint32_t nextWake = photoframe::combineWakeSeconds(liveNextWake, pfNextWake);
+      if (timerBroughtSomething || pfRotated) {
+        // A new image arrived, and drawing it needs the display and the fonts
         // that this path deliberately skipped. Breaking out of the switch lets
         // setup() finish, which paints and then sleeps again through
         // enterDeepSleep -- the same path every other sleep takes, so the image
         // reaches the glass through one piece of code rather than two.
-        LOG_INF("MAIN", "Timer wake brought a new message; booting far enough to draw it");
+        LOG_INF("MAIN", "Timer wake updated the sleep image; booting far enough to draw it");
         break;
       }
       // Nothing new. Straight back down, with Live's own number when it has one
