@@ -12,6 +12,7 @@
 #include "../apps_local/ui/ToyboxIcons.h"
 #include "hello/HelloCustomActivity.h"
 #include "photoframe/PhotoFrameActivity.h"
+#include "tempest/TempestActivity.h"
 
 namespace custom_shelf {
 
@@ -27,6 +28,7 @@ static constexpr const freeink::Icon* kFolderMark = &icon_apps_32;
 static constexpr shelf::Item kItems[] = {
     {"HELLO STICKY", &icon_apps_32, &HelloCustomActivity::create},
     {"PHOTO FRAME", &icon_wallpapers_32, &PhotoFrameActivity::create},
+    {"TEMPEST", &icon_weather_32, &TempestActivity::create},
 };
 
 static constexpr int kItemCount = static_cast<int>(sizeof(kItems) / sizeof(shelf::Item));
