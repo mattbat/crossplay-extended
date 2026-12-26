@@ -21,6 +21,10 @@ Everything above the marker is written by hand.
 
 <!-- releases, newest first -->
 
+### 1.16.6
+
+- Instapaper: articles use your reader's line spacing, and the last page no longer repeats lines you already read. Thanks, sarefo
+
 ### 1.16.5
 
 - Wikipedia: CLEAR empties the recent articles. Thanks, squirrel1029284756
